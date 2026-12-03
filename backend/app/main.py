@@ -3,7 +3,7 @@ from fastapi import FastAPI
 from app.routes import telemetry
 
 app = FastAPI(
-    title="BoostLab APT",
+    title="APT API",
     description="Automotive Performance Tracker",
     version="1.0.0"
 )
