@@ -1,4 +1,4 @@
-
+import time
 
 class EngineSimulator:
     def __init__(self):
@@ -10,16 +10,22 @@ class EngineSimulator:
         self.throttle_position = 0.0
         self.brake_position = 0.0
         self.gear = 1
+        self.last_update_time = time.monotonic()
 
     def set_controls(self, throttle, brake):
         self.throttle_position = max(0, min(100, float(throttle)))
         self.brake_position = max(0, min(100, float(brake)))
 
     def update(self):
+
+        current_time = time.monotonic()
+        delta_time = current_time - self.last_update_time
+        self.last_update_time = current_time
+
         acceleration = (self.throttle_position / 100) * 3.0
         braking = (self.brake_position / 100) * 5.0
 
-        self.speed += acceleration - braking
+        self.speed += (acceleration - braking) * delta_time
         self.speed = max(0, min(155, self.speed))
 
         if self.speed < 20:
@@ -48,7 +54,8 @@ class EngineSimulator:
             self.speed * gear_ratios[self.gear] * 65
         )
 
-        self.rpm += (target_rpm - self.rpm) * 0.25
+        rpm_response = 1 - (0.75 ** (delta_time / 0.1))
+        self.rpm += (target_rpm - self.rpm) * rpm_response
         self.rpm = max(800, min(6500, self.rpm))
 
         if self.rpm > 2000 and self.throttle_position > 30:
@@ -56,13 +63,17 @@ class EngineSimulator:
         else:
             target_boost = 0
 
-        self.boost_psi += (target_boost - self.boost_psi) * 0.2
+        boost_response = 1 - (0.8 ** (delta_time / 0.1))
+
+        self.boost_psi += (target_boost - self.boost_psi) * boost_response
 
         target_coolant = 85 + (self.throttle_position * 0.15)
-        self.coolant_temp += (target_coolant - self.coolant_temp) * 0.02
+        coolant_response = 1 - (0.98 ** (delta_time / 0.1))
+        self.coolant_temp += (target_coolant - self.coolant_temp) * coolant_response
 
         target_intake = 25 + (self.boost_psi * 1.2)
-        self.intake_temp += (target_intake - self.intake_temp) * 0.05
+        intake_response = 1 - (0.95 ** (delta_time / 0.1))
+        self.intake_temp += (target_intake - self.intake_temp) * intake_response
 
         return {
             "rpm": round(self.rpm),
