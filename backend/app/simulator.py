@@ -1,6 +1,4 @@
 
-import random
-
 
 class EngineSimulator:
     def __init__(self):
@@ -10,15 +8,16 @@ class EngineSimulator:
         self.coolant_temp = 85.0
         self.intake_temp = 25.0
         self.throttle_position = 0.0
-
+        self.brake_position = 0.0
         self.gear = 1
 
-    def update(self):
-        self.throttle_position += random.uniform(-8, 8)
-        self.throttle_position = max(0, min(100, self.throttle_position))
+    def set_controls(self, throttle, brake):
+        self.throttle_position = max(0, min(100, float(throttle)))
+        self.brake_position = max(0, min(100, float(brake)))
 
+    def update(self):
         acceleration = (self.throttle_position / 100) * 3.0
-        braking = 1.5 if self.throttle_position < 5 else 0
+        braking = (self.brake_position / 100) * 5.0
 
         self.speed += acceleration - braking
         self.speed = max(0, min(155, self.speed))
