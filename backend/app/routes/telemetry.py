@@ -12,6 +12,10 @@ router = APIRouter(
     tags=["Telemetry"]
 )
 
+@router.get("/live")
+def get_live_telemetry():
+    return engine.update()
+
 class DriverControls(BaseModel):
     throttle: float
     brake: float
