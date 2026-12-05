@@ -58,10 +58,10 @@ class EngineSimulator:
         self.rpm += (target_rpm - self.rpm) * rpm_response
         self.rpm = max(800, min(6500, self.rpm))
 
-        if self.rpm > 2000 and self.throttle_position > 30:
-            target_boost = (self.throttle_position / 100) * 18
-        else:
-            target_boost = 0
+        rpm_factor = max(0, min(1, (self.rpm - 1500) / 3000))
+        throttle_factor = self.throttle_position / 100
+
+        target_boost = rpm_factor * throttle_factor * 18
 
         boost_response = 1 - (0.8 ** (delta_time / 0.1))
 
