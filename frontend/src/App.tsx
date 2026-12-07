@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react'
 import './App.css'
 
@@ -24,6 +23,38 @@ function App() {
   })
 
   const [isConnected, setIsConnected] = useState(false)
+  const [throttle, setThrottle] = useState(0)
+  const [brake, setBrake] = useState(0)
+
+  const updateControls = async (
+    newThrottle: number,
+    newBrake: number
+  ) => {
+    try {
+      const response = await fetch(
+        'http://127.0.0.1:8000/telemetry/controls',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            throttle: newThrottle,
+            brake: newBrake
+          })
+        }
+      )
+
+      if (!response.ok) {
+        throw new Error('Failed to update driver controls')
+      }
+
+      setThrottle(newThrottle)
+      setBrake(newBrake)
+    } catch (error) {
+      console.error('Control update error:', error)
+    }
+  }
 
   useEffect(() => {
     const fetchTelemetry = async () => {
@@ -170,10 +201,44 @@ function App() {
         </section>
 
         <section className="controls-card">
-          <div>
+          <div className="controls-heading">
             <p className="eyebrow">DRIVER CONTROLS</p>
             <h3>Simulation Controls</h3>
-            <p>Throttle and braking controls will be connected soon.</p>
+            <p>Adjust throttle and braking to control the engine simulator.</p>
+          </div>
+
+          <div className="control-sliders">
+            <div className="control-slider">
+              <label htmlFor="throttle">
+                THROTTLE: {throttle}%
+              </label>
+              <input
+                id="throttle"
+                type="range"
+                min="0"
+                max="100"
+                value={throttle}
+                onChange={(event) =>
+                  updateControls(Number(event.target.value), brake)
+                }
+              />
+            </div>
+
+            <div className="control-slider">
+              <label htmlFor="brake">
+                BRAKE: {brake}%
+              </label>
+              <input
+                id="brake"
+                type="range"
+                min="0"
+                max="100"
+                value={brake}
+                onChange={(event) =>
+                  updateControls(throttle, Number(event.target.value))
+                }
+              />
+            </div>
           </div>
 
           <div className="control-buttons">
