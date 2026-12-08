@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from 'react'
 import './App.css'
 
@@ -9,6 +10,14 @@ interface Telemetry {
   coolant_temp: number
   intake_temp: number
   throttle_position: number
+}
+
+interface DrivingSession {
+  id: number
+  start_time: string
+  end_time: string | null
+  is_active: boolean
+  telemetry_count: number
 }
 
 function App() {
@@ -25,6 +34,9 @@ function App() {
   const [isConnected, setIsConnected] = useState(false)
   const [throttle, setThrottle] = useState(0)
   const [brake, setBrake] = useState(0)
+  const [sessionId, setSessionId] = useState<number | null>(null)
+  const [sessionActive, setSessionActive] = useState(false)
+  const [sessions, setSessions] = useState<DrivingSession[]>([])
 
   const updateControls = async (
     newThrottle: number,
@@ -56,6 +68,69 @@ function App() {
     }
   }
 
+  const fetchSessions = async () => {
+    try {
+      const response = await fetch(
+        'http://127.0.0.1:8000/telemetry/sessions'
+      )
+
+      if (!response.ok) {
+        throw new Error('Failed to fetch driving sessions')
+      }
+
+      const data: DrivingSession[] = await response.json()
+      setSessions(data)
+    } catch (error) {
+      console.error('Session history error:', error)
+    }
+  }
+
+  const startSession = async () => {
+    try {
+      const response = await fetch(
+        'http://127.0.0.1:8000/telemetry/sessions/start',
+        {
+          method: 'POST'
+        }
+      )
+
+      if (!response.ok) {
+        throw new Error('Failed to start driving session')
+      }
+
+      const data = await response.json()
+
+      setSessionId(data.session_id)
+      setSessionActive(true)
+
+      await fetchSessions()
+    } catch (error) {
+      console.error('Session start error:', error)
+    }
+  }
+
+  const stopSession = async () => {
+    try {
+      const response = await fetch(
+        'http://127.0.0.1:8000/telemetry/sessions/stop',
+        {
+          method: 'POST'
+        }
+      )
+
+      if (!response.ok) {
+        throw new Error('Failed to stop driving session')
+      }
+
+      setSessionActive(false)
+      setSessionId(null)
+
+      await fetchSessions()
+    } catch (error) {
+      console.error('Session stop error:', error)
+    }
+  }
+
   useEffect(() => {
     const fetchTelemetry = async () => {
       try {
@@ -78,6 +153,7 @@ function App() {
     }
 
     fetchTelemetry()
+    fetchSessions()
 
     const interval = setInterval(fetchTelemetry, 1000)
 
@@ -113,8 +189,12 @@ function App() {
 
           <div className="session-card">
             <span>DRIVING SESSION</span>
-            <h3>Not Started</h3>
-            <p>Ready to drive</p>
+            <h3>{sessionActive ? 'Session Active' : 'Not Started'}</h3>
+            <p>
+              {sessionActive
+                ? `Session #${sessionId} is in progress`
+                : 'Ready to drive'}
+            </p>
           </div>
         </section>
 
@@ -242,8 +322,70 @@ function App() {
           </div>
 
           <div className="control-buttons">
-            <button disabled>START SESSION</button>
-            <button disabled>STOP SESSION</button>
+            <button
+              onClick={startSession}
+              disabled={sessionActive}
+            >
+              START SESSION
+            </button>
+
+            <button
+              onClick={stopSession}
+              disabled={!sessionActive}
+            >
+              STOP SESSION
+            </button>
+          </div>
+        </section>
+
+        <section className="history-section">
+          <div className="history-heading">
+            <p className="eyebrow">DRIVING DATA</p>
+            <h3>Session History</h3>
+            <p>Review your previous driving sessions.</p>
+          </div>
+
+          <div className="session-history">
+            {sessions.length === 0 ? (
+              <p>No driving sessions recorded yet.</p>
+            ) : (
+              sessions.map((session) => (
+                <div className="history-card" key={session.id}>
+                  <div>
+                    <span>SESSION</span>
+                    <h4>#{session.id}</h4>
+                  </div>
+
+                  <div>
+                    <span>START TIME</span>
+                    <p>
+                      {new Date(session.start_time).toLocaleString()}
+                    </p>
+                  </div>
+
+                  <div>
+                    <span>END TIME</span>
+                    <p>
+                      {session.end_time
+                        ? new Date(session.end_time).toLocaleString()
+                        : 'In Progress'}
+                    </p>
+                  </div>
+
+                  <div>
+                    <span>STATUS</span>
+                    <p>
+                      {session.is_active ? 'ACTIVE' : 'COMPLETED'}
+                    </p>
+                  </div>
+
+                  <div>
+                    <span>TELEMETRY RECORDS</span>
+                    <p>{session.telemetry_count}</p>
+                  </div>
+                </div>
+              ))
+            )}
           </div>
         </section>
       </main>

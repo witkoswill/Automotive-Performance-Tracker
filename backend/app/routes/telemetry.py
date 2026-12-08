@@ -13,8 +13,23 @@ router = APIRouter(
 )
 
 @router.get("/live")
-def get_live_telemetry():
-    return engine.update()
+def get_live_telemetry(db: Session = Depends(get_db)):
+    data = engine.update()
+
+    active_session = (
+        db.query(DrivingSession)
+        .filter(DrivingSession.is_active == True)
+        .first()
+    )
+
+    if active_session:
+        record = Telemetry(**data)
+        record.session_id = active_session.id
+
+        db.add(record)
+        db.commit()
+
+    return data
 
 class DriverControls(BaseModel):
     throttle: float
@@ -60,7 +75,16 @@ def get_sessions(db: Session = Depends(get_db)):
         .all()
     )
 
-    return sessions
+    return [
+        {
+            "id": session.id,
+            "start_time": session.start_time,
+            "end_time": session.end_time,
+            "is_active": session.is_active,
+            "telemetry_count": len(session.telemetry_records)
+        }
+        for session in sessions
+    ]
 
 @router.get("/sessions/{session_id}/telemetry")
 def get_session_telemetry(
