@@ -12,6 +12,10 @@ router = APIRouter(
     tags=["Telemetry"]
 )
 
+@router.get("/current")
+def get_current_telemetry():
+    return engine.update()
+
 @router.get("/live")
 def get_live_telemetry(db: Session = Depends(get_db)):
     data = engine.update()

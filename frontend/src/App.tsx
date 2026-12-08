@@ -20,6 +20,18 @@ interface DrivingSession {
   telemetry_count: number
 }
 
+interface TelemetryRecord {
+  id: number
+  timestamp: string
+  rpm: number
+  speed: number
+  gear: number
+  boost_psi: number
+  coolant_temp: number
+  intake_temp: number
+  throttle_position: number
+}
+
 function App() {
   const [telemetry, setTelemetry] = useState<Telemetry>({
     rpm: 900,
@@ -34,9 +46,13 @@ function App() {
   const [isConnected, setIsConnected] = useState(false)
   const [throttle, setThrottle] = useState(0)
   const [brake, setBrake] = useState(0)
+
   const [sessionId, setSessionId] = useState<number | null>(null)
   const [sessionActive, setSessionActive] = useState(false)
   const [sessions, setSessions] = useState<DrivingSession[]>([])
+
+  const [selectedSession, setSelectedSession] = useState<number | null>(null)
+  const [sessionTelemetry, setSessionTelemetry] = useState<TelemetryRecord[]>([])
 
   const updateControls = async (
     newThrottle: number,
@@ -85,6 +101,25 @@ function App() {
     }
   }
 
+  const fetchSessionTelemetry = async (sessionId: number) => {
+    try {
+      const response = await fetch(
+        `http://127.0.0.1:8000/telemetry/sessions/${sessionId}/telemetry`
+      )
+
+      if (!response.ok) {
+        throw new Error('Failed to fetch session telemetry')
+      }
+
+      const data: TelemetryRecord[] = await response.json()
+
+      setSessionTelemetry(data)
+      setSelectedSession(sessionId)
+    } catch (error) {
+      console.error('Session telemetry error:', error)
+    }
+  }
+
   const startSession = async () => {
     try {
       const response = await fetch(
@@ -126,6 +161,10 @@ function App() {
       setSessionId(null)
 
       await fetchSessions()
+
+      if (selectedSession !== null) {
+        await fetchSessionTelemetry(selectedSession)
+      }
     } catch (error) {
       console.error('Session stop error:', error)
     }
@@ -155,7 +194,7 @@ function App() {
     fetchTelemetry()
     fetchSessions()
 
-    const interval = setInterval(fetchTelemetry, 1000)
+    const interval = setInterval(fetchTelemetry, 250)
 
     return () => clearInterval(interval)
   }, [])
@@ -350,7 +389,17 @@ function App() {
               <p>No driving sessions recorded yet.</p>
             ) : (
               sessions.map((session) => (
-                <div className="history-card" key={session.id}>
+                <div
+                  className="history-card"
+                  key={session.id}
+                  onClick={() => fetchSessionTelemetry(session.id)}
+                  style={{
+                    cursor: 'pointer',
+                    border: selectedSession === session.id
+                      ? '1px solid #ef4444'
+                      : undefined
+                  }}
+                >
                   <div>
                     <span>SESSION</span>
                     <h4>#{session.id}</h4>
@@ -388,6 +437,53 @@ function App() {
             )}
           </div>
         </section>
+
+        {selectedSession !== null && (
+          <section className="history-section">
+            <div className="history-heading">
+              <p className="eyebrow">SESSION DATA</p>
+              <h3>Session #{selectedSession} Telemetry</h3>
+              <p>Recorded vehicle data from this driving session.</p>
+            </div>
+
+            {sessionTelemetry.length === 0 ? (
+              <p>No telemetry records found for this session.</p>
+            ) : (
+              <div className="session-history">
+                {sessionTelemetry.map((record) => (
+                  <div className="history-card" key={record.id}>
+                    <div>
+                      <span>TIME</span>
+                      <p>
+                        {new Date(record.timestamp).toLocaleTimeString()}
+                      </p>
+                    </div>
+
+                    <div>
+                      <span>RPM</span>
+                      <p>{record.rpm}</p>
+                    </div>
+
+                    <div>
+                      <span>SPEED</span>
+                      <p>{record.speed.toFixed(1)} MPH</p>
+                    </div>
+
+                    <div>
+                      <span>BOOST</span>
+                      <p>{record.boost_psi.toFixed(1)} PSI</p>
+                    </div>
+
+                    <div>
+                      <span>GEAR</span>
+                      <p>{record.gear}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
       </main>
 
       <footer>
